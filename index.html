@@ -1,0 +1,1668 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Coffee Shop Command Center</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,600;0,9..144,700;1,9..144,400&family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400;1,600&family=Jost:wght@300;400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+:root {
+  --brown-dark: #2C1A0E;
+  --brown-mid: #6B3A2A;
+  --camel: #C49A6C;
+  --camel-lt: #E8D4B8;
+  --cream: #F5ECD7;
+  --cream-light: #FBF6EE;
+  --cream-dark: #EDE0C8;
+  --text: #1A1A1A;
+  --white: #FFFFFF;
+  --sidebar-w: 240px;
+  --green: #2D6A4F;
+  --red: #C0392B;
+  --yellow: #D4860B;
+  --card-shadow: 0 2px 16px rgba(44,26,14,0.08);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'Jost', sans-serif; background: var(--cream); color: var(--text); min-height: 100vh; }
+h1 { font-family: 'Fraunces', serif; font-weight: 600; }
+h2 { font-family: 'Fraunces', serif; font-weight: 400; }
+h3 { font-family: 'Cormorant Garamond', serif; font-weight: 600; font-size: 17px; }
+h4 { font-family: 'Cormorant Garamond', serif; font-weight: 600; }
+
+/* ── SIDEBAR ───────────────────────────────────── */
+#sidebar {
+  position: fixed; left: 0; top: 0; width: var(--sidebar-w);
+  height: 100vh; background: var(--brown-dark);
+  display: flex; flex-direction: column;
+  z-index: 100; overflow-y: auto; transition: transform 0.3s ease;
+}
+#sidebar .logo {
+  padding: 28px 22px 18px;
+  border-bottom: 1px solid rgba(196,154,108,0.25);
+}
+#sidebar .logo h2 {
+  font-family: 'Fraunces', serif;
+  font-size: 17px; color: var(--camel); line-height: 1.4; font-weight: 300;
+  font-style: italic;
+}
+#sidebar .logo p { font-family: 'Jost', sans-serif; font-size: 10px; color: rgba(245,236,215,0.4); margin-top: 4px; letter-spacing: 1px; text-transform: uppercase; }
+#sidebar nav { flex: 1; padding: 14px 0; }
+#sidebar nav a {
+  display: flex; align-items: center; gap: 11px;
+  padding: 11px 22px; color: rgba(245,236,215,0.6);
+  text-decoration: none; font-size: 13px; font-weight: 400;
+  cursor: pointer; transition: all 0.15s; border-left: 3px solid transparent;
+  letter-spacing: 0.2px;
+}
+#sidebar nav a:hover { color: var(--cream); background: rgba(196,154,108,0.1); }
+#sidebar nav a.active {
+  color: var(--camel); background: rgba(196,154,108,0.15);
+  border-left-color: var(--camel); font-weight: 500;
+}
+#sidebar nav a .icon { font-size: 15px; width: 20px; text-align: center; flex-shrink: 0; }
+#sidebar .sync-status {
+  padding: 14px 22px; border-top: 1px solid rgba(196,154,108,0.15);
+  display: flex; align-items: center; gap: 8px;
+}
+#sidebar .sync-dot {
+  width: 7px; height: 7px; border-radius: 50%;
+  background: transparent; border: 1px solid rgba(245,236,215,0.25);
+  transition: background 0.3s; flex-shrink: 0;
+}
+#sidebar .sync-dot.synced { background: #27AE60; border-color: #27AE60; }
+#sidebar .sync-dot.syncing { background: #F39C12; border-color: #F39C12; animation: pulse 1s infinite; }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+#sidebar .sync-label { font-size: 11px; color: rgba(245,236,215,0.4); font-family:'Jost',sans-serif; }
+#sidebar .shop-name {
+  padding: 10px 22px 18px; font-family: 'Cormorant Garamond', serif;
+  font-size: 13px; color: rgba(196,154,108,0.55); font-style: italic;
+  border-top: 1px solid rgba(196,154,108,0.1);
+}
+
+/* ── MOBILE HEADER ─────────────────────────────── */
+#mobileHeader {
+  display: none; position: fixed; top: 0; left: 0; right: 0;
+  height: 52px; background: var(--brown-dark); z-index: 200;
+  align-items: center; justify-content: space-between;
+  padding: 0 18px;
+}
+#mobileHeader .mob-logo {
+  font-family: 'Fraunces', serif; font-style: italic;
+  color: var(--camel); font-size: 16px; font-weight: 300;
+}
+#hamburger {
+  background: none; border: none; cursor: pointer;
+  display: flex; flex-direction: column; gap: 5px; padding: 4px;
+}
+#hamburger span {
+  display: block; width: 22px; height: 2px;
+  background: var(--camel); border-radius: 2px; transition: all 0.3s;
+}
+#overlay {
+  display: none; position: fixed; inset: 0;
+  background: rgba(0,0,0,0.5); z-index: 150;
+}
+
+/* ── MAIN ──────────────────────────────────────── */
+#main { margin-left: var(--sidebar-w); min-height: 100vh; }
+.page { display: none; padding: 36px 32px; animation: fadeIn 0.2s ease; }
+.page.active { display: block; }
+@keyframes fadeIn { from{opacity:0;transform:translateY(5px)} to{opacity:1;transform:none} }
+.page-header {
+  margin-bottom: 30px;
+  display: flex; align-items: flex-start; justify-content: space-between;
+  flex-wrap: wrap; gap: 12px;
+}
+.page-header h1 { font-size: 32px; color: var(--brown-dark); line-height: 1.1; }
+.page-header .subtitle { font-family: 'Cormorant Garamond', serif; font-size: 15px; color: var(--brown-mid); margin-top: 3px; font-style: italic; }
+.page-header .actions { display: flex; gap: 10px; flex-wrap: wrap; }
+
+/* ── CARDS ─────────────────────────────────────── */
+.card {
+  background: var(--white); border-radius: 12px;
+  box-shadow: var(--card-shadow); padding: 22px;
+  border: 1px solid rgba(196,154,108,0.12);
+}
+.stat-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(170px,1fr)); gap: 14px; margin-bottom: 26px; }
+.stat-card {
+  background: var(--white); border-radius: 12px;
+  box-shadow: var(--card-shadow); padding: 18px 20px;
+  border-left: 3px solid var(--camel);
+  transition: transform 0.15s;
+}
+.stat-card:hover { transform: translateY(-1px); }
+.stat-card .label {
+  font-family: 'Jost', sans-serif; font-size: 10px;
+  color: var(--brown-mid); text-transform: uppercase;
+  letter-spacing: 1px; margin-bottom: 8px; font-weight: 600;
+}
+.stat-card .value {
+  font-family: 'Fraunces', serif; font-size: 26px;
+  color: var(--brown-dark); font-weight: 600; line-height: 1;
+}
+.stat-card .sub { font-size: 11px; color: rgba(107,58,42,0.55); margin-top: 5px; }
+
+/* ── BUTTONS ───────────────────────────────────── */
+.btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 9px 20px; border-radius: 8px; border: none;
+  font-family: 'Jost', sans-serif; font-size: 13px; font-weight: 500;
+  cursor: pointer; transition: all 0.15s; letter-spacing: 0.2px;
+}
+.btn-primary { background: var(--brown-mid); color: var(--white); }
+.btn-primary:hover { background: var(--brown-dark); transform: translateY(-1px); box-shadow: 0 4px 12px rgba(44,26,14,0.2); }
+.btn-secondary { background: var(--cream); color: var(--brown-dark); border: 1.5px solid var(--camel-lt); }
+.btn-secondary:hover { background: var(--camel-lt); }
+.btn-danger { background: #fde8e8; color: var(--red); }
+.btn-danger:hover { background: var(--red); color: white; }
+.btn-sm { padding: 5px 12px; font-size: 12px; border-radius: 6px; }
+
+/* ── FORMS ─────────────────────────────────────── */
+.form-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(200px,1fr)); gap: 16px; }
+.form-group { display: flex; flex-direction: column; gap: 6px; }
+.form-group label {
+  font-family: 'Jost', sans-serif; font-size: 11px; font-weight: 600;
+  color: var(--brown-mid); text-transform: uppercase; letter-spacing: 0.8px;
+}
+.form-group input, .form-group select, .form-group textarea {
+  padding: 10px 14px; border: 1.5px solid var(--camel-lt);
+  border-radius: 8px; font-family: 'Jost', sans-serif; font-size: 13px;
+  background: var(--cream-light); color: var(--text); transition: all 0.15s;
+}
+.form-group input:focus, .form-group select:focus, .form-group textarea:focus {
+  outline: none; border-color: var(--camel); background: white;
+  box-shadow: 0 0 0 3px rgba(196,154,108,0.15);
+}
+.form-group textarea { resize: vertical; min-height: 80px; }
+
+/* ── TABLE ─────────────────────────────────────── */
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+table th {
+  background: var(--brown-dark); color: var(--camel);
+  padding: 11px 14px; text-align: left;
+  font-family: 'Jost', sans-serif; font-size: 10px;
+  font-weight: 600; text-transform: uppercase; letter-spacing: 0.8px;
+  white-space: nowrap;
+}
+table th:first-child { border-radius: 0; }
+table td { padding: 11px 14px; border-bottom: 1px solid rgba(196,154,108,0.1); }
+table tr:last-child td { border-bottom: none; }
+table tr:hover td { background: var(--cream-light); }
+
+/* ── BADGES ────────────────────────────────────── */
+.badge {
+  display: inline-block; padding: 3px 10px; border-radius: 20px;
+  font-size: 11px; font-weight: 600; font-family: 'Jost', sans-serif;
+  letter-spacing: 0.3px;
+}
+.badge-green { background: #d4edda; color: #1a5c2e; }
+.badge-red { background: #fde8e8; color: #c0392b; }
+.badge-yellow { background: #fff3cd; color: #856404; }
+.badge-blue { background: #d1ecf1; color: #0c5460; }
+.badge-gray { background: #f0ece5; color: #5a4a3a; }
+
+/* ── PROGRESS ──────────────────────────────────── */
+.progress-bar { background: rgba(196,154,108,0.18); border-radius: 20px; height: 12px; overflow: hidden; }
+.progress-fill { height: 100%; border-radius: 20px; background: linear-gradient(90deg, var(--brown-mid), var(--camel)); transition: width 0.6s cubic-bezier(0.4,0,0.2,1); }
+
+/* ── SECTION HEAD ──────────────────────────────── */
+.section-head {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 16px; flex-wrap: wrap; gap: 8px;
+}
+.section-head h3 { font-size: 17px; color: var(--brown-dark); }
+
+/* ── ALERTS ────────────────────────────────────── */
+.alert {
+  padding: 10px 14px; border-radius: 8px;
+  font-size: 12px; margin-bottom: 8px; display: flex; align-items: center; gap: 8px;
+  font-family: 'Jost', sans-serif;
+}
+.alert-warn { background: #fff8ec; color: #856404; border: 1px solid rgba(212,134,11,0.3); }
+.alert-danger { background: #fde8e8; color: var(--red); border: 1px solid rgba(192,57,43,0.25); }
+.alert-info { background: #eef6f9; color: #0c5460; border: 1px solid rgba(12,84,96,0.2); }
+
+/* ── INGREDIENT ROW ────────────────────────────── */
+.ingredient-row {
+  display: grid; grid-template-columns: 2fr 1fr 1fr 1fr 36px;
+  gap: 8px; align-items: center; margin-bottom: 8px;
+}
+.ingredient-row input {
+  padding: 8px 10px; border: 1.5px solid var(--camel-lt);
+  border-radius: 7px; font-family: 'Jost', sans-serif; font-size: 12px;
+  background: var(--cream-light); color: var(--text); transition: border 0.15s;
+  width: 100%;
+}
+.ingredient-row input:focus { outline: none; border-color: var(--camel); background: white; }
+
+/* ── MODAL ─────────────────────────────────────── */
+.modal-overlay {
+  display: none; position: fixed; inset: 0;
+  background: rgba(44,26,14,0.55); z-index: 1000;
+  align-items: center; justify-content: center; backdrop-filter: blur(3px);
+}
+.modal-overlay.open { display: flex; }
+.modal {
+  background: white; border-radius: 16px; padding: 32px;
+  width: 92%; max-width: 580px; max-height: 90vh;
+  overflow-y: auto; position: relative;
+  box-shadow: 0 20px 60px rgba(44,26,14,0.25);
+}
+.modal h3 { font-family: 'Fraunces', serif; font-size: 20px; margin-bottom: 20px; color: var(--brown-dark); }
+.modal-close {
+  position: absolute; top: 18px; right: 18px;
+  background: var(--cream); border: none; border-radius: 50%;
+  width: 32px; height: 32px; font-size: 16px; cursor: pointer;
+  color: var(--brown-mid); display: flex; align-items: center; justify-content: center;
+  transition: background 0.15s;
+}
+.modal-close:hover { background: var(--camel-lt); }
+
+/* ── RECIPE RESULT ─────────────────────────────── */
+.result-box {
+  background: var(--brown-dark); color: var(--cream);
+  border-radius: 12px; padding: 22px;
+}
+.result-box h4 {
+  font-family: 'Cormorant Garamond', serif; color: var(--camel);
+  margin-bottom: 14px; font-size: 15px; text-transform: uppercase;
+  letter-spacing: 1px; font-weight: 600;
+}
+.result-row {
+  display: flex; justify-content: space-between;
+  padding: 6px 0; border-bottom: 1px solid rgba(196,154,108,0.15);
+  font-size: 13px;
+}
+.result-row:last-child { border-bottom: none; }
+.result-row .rl { color: rgba(245,236,215,0.65); }
+.result-row .rv { color: var(--camel); font-weight: 500; }
+.result-total { font-family: 'Fraunces', serif; font-size: 20px !important; color: var(--cream) !important; }
+
+/* ── DECORATIVE DIVIDER ────────────────────────── */
+.divider {
+  height: 1px; background: linear-gradient(90deg, transparent, var(--camel-lt), transparent);
+  margin: 20px 0;
+}
+
+/* ── MOBILE ────────────────────────────────────── */
+@media(max-width: 768px) {
+  #mobileHeader { display: flex; }
+  #sidebar {
+    transform: translateX(-100%);
+    width: 260px;
+  }
+  #sidebar.open { transform: translateX(0); }
+  #overlay.open { display: block; }
+  #main { margin-left: 0; padding-top: 52px; }
+  .page { padding: 20px 16px; }
+  .page-header h1 { font-size: 24px; }
+  .stat-grid { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .stat-card .value { font-size: 20px; }
+  .ingredient-row { grid-template-columns: 1fr 1fr; gap: 6px; }
+  .ingredient-row input:nth-child(5) { display: none; }
+  #dashGrids { grid-template-columns: 1fr !important; }
+  .form-grid { grid-template-columns: 1fr; }
+  .page-header { flex-direction: column; align-items: flex-start; }
+}
+</style>
+</head>
+<body>
+
+<!-- MOBILE HEADER -->
+<div id="mobileHeader">
+  <div class="mob-logo">☕ Coffee CC</div>
+  <button id="hamburger" onclick="toggleSidebar()" aria-label="Menu">
+    <span></span><span></span><span></span>
+  </button>
+</div>
+<div id="overlay" onclick="toggleSidebar()"></div>
+
+<!-- SIDEBAR -->
+<div id="sidebar">
+  <div class="logo">
+    <h2>☕ Coffee Shop<br>Command Center</h2>
+    <p>Sweet Hustle Studio</p>
+  </div>
+  <nav id="nav">
+    <a data-page="dashboard" class="active"><span class="icon">📊</span><span>Dashboard</span></a>
+    <a data-page="profile"><span class="icon">🏪</span><span>Shop Profile</span></a>
+    <a data-page="recipes"><span class="icon">🧮</span><span>Recipe Cost Calc</span></a>
+    <a data-page="menu"><span class="icon">📋</span><span>Menu & Pricing</span></a>
+    <a data-page="orders"><span class="icon">🛒</span><span>Order Tracker</span></a>
+    <a data-page="inventory"><span class="icon">📦</span><span>Inventory</span></a>
+    <a data-page="crm"><span class="icon">👥</span><span>Customer CRM</span></a>
+    <a data-page="suppliers"><span class="icon">🔄</span><span>Suppliers</span></a>
+    <a data-page="finance"><span class="icon">💰</span><span>Financial Tracker</span></a>
+    <a data-page="events"><span class="icon">🎪</span><span>Events & Catering</span></a>
+    <a data-page="goals"><span class="icon">🎯</span><span>Revenue Goals</span></a>
+    <a data-page="reports"><span class="icon">📄</span><span>Reports & Exports</span></a>
+    <a data-page="sync"><span class="icon">☁️</span><span>Cloud Sync</span></a>
+  </nav>
+  <div class="sync-status">
+    <div class="sync-dot" id="syncDot"></div>
+    <span class="sync-label" id="syncLabel">Local only</span>
+  </div>
+  <div class="shop-name" id="sidebarShopName"></div>
+</div>
+
+<!-- MAIN -->
+<div id="main">
+
+<!-- DASHBOARD -->
+<div class="page active" id="page-dashboard">
+  <div class="page-header">
+    <div>
+      <h1>Dashboard</h1>
+      <div class="subtitle">Your coffee business at a glance</div>
+    </div>
+    <div style="font-family:'Cormorant Garamond',serif;font-style:italic;font-size:14px;color:var(--brown-mid)" id="dashDate"></div>
+  </div>
+  <div class="stat-grid" id="dashStats"></div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:20px" id="dashGrids">
+    <div class="card">
+      <div class="section-head"><h3>Monthly Goal</h3></div>
+      <div id="dashGoal"></div>
+    </div>
+    <div class="card">
+      <div class="section-head"><h3>⚠ Alerts</h3></div>
+      <div id="dashAlerts"></div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="section-head"><h3>Recent Orders</h3></div>
+    <div id="dashRecentOrders"></div>
+  </div>
+</div>
+
+<!-- PROFILE -->
+<div class="page" id="page-profile">
+  <div class="page-header">
+    <div><h1>Shop Profile</h1><div class="subtitle">Business details used across all exports</div></div>
+  </div>
+  <div class="card">
+    <div class="form-grid" id="profileForm"></div>
+    <div class="divider"></div>
+    <button class="btn btn-primary" onclick="saveProfile()">💾 Save Profile</button>
+  </div>
+</div>
+
+<!-- RECIPES -->
+<div class="page" id="page-recipes">
+  <div class="page-header">
+    <div><h1>Recipe Cost Calculator</h1><div class="subtitle">Know the true cost of every drink</div></div>
+    <div class="actions"><button class="btn btn-secondary" onclick="newRecipe()">↺ Clear</button></div>
+  </div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:22px">
+    <div>
+      <div class="card" style="margin-bottom:16px">
+        <h3 style="margin-bottom:16px">Recipe Details</h3>
+        <div class="form-grid" style="grid-template-columns:1fr 1fr">
+          <div class="form-group"><label>Item Name</label><input id="rName" placeholder="Lavender Oat Latte"></div>
+          <div class="form-group"><label>Category</label>
+            <select id="rCat"><option>Espresso Drinks</option><option>Cold Drinks</option><option>Hot Drinks</option><option>Food</option><option>Pastries</option><option>Other</option></select>
+          </div>
+          <div class="form-group"><label>Yield (units/batch)</label><input id="rYield" type="number" value="1" min="1"></div>
+          <div class="form-group"><label>Labor Hours</label><input id="rLabor" type="number" step="0.01" value="0.05"></div>
+          <div class="form-group"><label>Packaging Cost/Unit</label><input id="rPkg" type="number" step="0.01" value="0.20"></div>
+          <div class="form-group"><label>Overhead %</label><input id="rOverhead" type="number" value="15"></div>
+          <div class="form-group"><label>Waste %</label><input id="rWaste" type="number" value="5"></div>
+        </div>
+        <div class="divider"></div>
+        <h4 style="font-family:'Cormorant Garamond',serif;font-size:15px;margin-bottom:12px;color:var(--brown-mid)">Ingredients</h4>
+        <div id="ingredientList"></div>
+        <button class="btn btn-secondary btn-sm" onclick="addIngredient()" style="margin-top:10px">+ Add Ingredient</button>
+        <div class="divider"></div>
+        <div style="display:flex;gap:10px">
+          <button class="btn btn-primary" onclick="calcRecipe()">Calculate</button>
+          <button class="btn btn-secondary" onclick="saveRecipe()">💾 Save Recipe</button>
+        </div>
+      </div>
+    </div>
+    <div>
+      <div class="result-box" id="recipeResult" style="margin-bottom:16px">
+        <h4>Cost Breakdown</h4>
+        <p style="color:rgba(245,236,215,0.4);font-size:13px;font-family:'Cormorant Garamond',serif;font-style:italic">Fill in the form and click Calculate</p>
+      </div>
+      <div class="card">
+        <div class="section-head"><h3>Saved Recipes</h3></div>
+        <div id="savedRecipesList"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MENU -->
+<div class="page" id="page-menu">
+  <div class="page-header">
+    <div><h1>Menu & Pricing</h1><div class="subtitle">Margin analysis for every item</div></div>
+    <div class="actions"><button class="btn btn-primary" onclick="openMenuModal()">+ Add Item</button></div>
+  </div>
+  <div class="card">
+    <div class="table-wrap"><table id="menuTable">
+      <thead><tr><th>Item</th><th>Category</th><th>Cost</th><th>Price</th><th>Margin</th><th>Availability</th><th>Units/Mo</th><th>Mo. Revenue</th><th>Actions</th></tr></thead>
+      <tbody id="menuBody"></tbody>
+    </table></div>
+  </div>
+</div>
+
+<!-- ORDERS -->
+<div class="page" id="page-orders">
+  <div class="page-header">
+    <div><h1>Order Tracker</h1><div class="subtitle">Log and track every order</div></div>
+    <div class="actions"><button class="btn btn-primary" onclick="openOrderModal()">+ Log Order</button></div>
+  </div>
+  <div class="stat-grid" id="orderStats"></div>
+  <div class="card" style="margin-bottom:16px">
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+      <span style="font-size:11px;font-weight:600;color:var(--brown-mid);text-transform:uppercase;letter-spacing:0.8px">Filter:</span>
+      <select id="orderStatusFilter" onchange="renderOrders()" style="padding:7px 12px;border:1.5px solid var(--camel-lt);border-radius:7px;font-size:12px;background:var(--cream-light);font-family:'Jost',sans-serif">
+        <option value="">All Status</option><option>Pending</option><option>Ready</option><option>Delivered</option><option>Cancelled</option>
+      </select>
+      <select id="orderPayFilter" onchange="renderOrders()" style="padding:7px 12px;border:1.5px solid var(--camel-lt);border-radius:7px;font-size:12px;background:var(--cream-light);font-family:'Jost',sans-serif">
+        <option value="">All Payment</option><option>Cash</option><option>Card</option><option>App</option>
+      </select>
+    </div>
+  </div>
+  <div class="card">
+    <div class="table-wrap"><table>
+      <thead><tr><th>Date</th><th>Item</th><th>Qty</th><th>Total</th><th>Payment</th><th>Status</th><th>Actions</th></tr></thead>
+      <tbody id="ordersBody"></tbody>
+    </table></div>
+  </div>
+</div>
+
+<!-- INVENTORY -->
+<div class="page" id="page-inventory">
+  <div class="page-header">
+    <div><h1>Inventory</h1><div class="subtitle">Stock levels and reorder alerts</div></div>
+    <div class="actions"><button class="btn btn-primary" onclick="openInvModal()">+ Add Item</button></div>
+  </div>
+  <div id="shoppingList" style="margin-bottom:16px"></div>
+  <div class="card" style="margin-bottom:14px;padding:14px 22px">
+    <select id="invCatFilter" onchange="renderInventory()" style="padding:7px 12px;border:1.5px solid var(--camel-lt);border-radius:7px;font-size:12px;background:var(--cream-light);font-family:'Jost',sans-serif">
+      <option value="">All Categories</option><option>Coffee Beans</option><option>Milk & Dairy</option><option>Syrups & Flavors</option><option>Packaging</option><option>Food Items</option><option>Equipment</option><option>Other</option>
+    </select>
+  </div>
+  <div class="card">
+    <div class="table-wrap"><table>
+      <thead><tr><th>Item</th><th>Category</th><th>Stock</th><th>Unit</th><th>Min Level</th><th>Status</th><th>Reorder Cost</th><th>Supplier</th><th>Actions</th></tr></thead>
+      <tbody id="invBody"></tbody>
+    </table></div>
+  </div>
+</div>
+
+<!-- CRM -->
+<div class="page" id="page-crm">
+  <div class="page-header">
+    <div><h1>Customer CRM</h1><div class="subtitle">Your loyal coffee community</div></div>
+    <div class="actions"><button class="btn btn-primary" onclick="openCrmModal()">+ Add Customer</button></div>
+  </div>
+  <div id="topCustomers" style="margin-bottom:22px"></div>
+  <div class="card">
+    <div class="table-wrap"><table>
+      <thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Fav Order</th><th>Visits</th><th>Spent</th><th>Birthday</th><th>Actions</th></tr></thead>
+      <tbody id="crmBody"></tbody>
+    </table></div>
+  </div>
+</div>
+
+<!-- SUPPLIERS -->
+<div class="page" id="page-suppliers">
+  <div class="page-header">
+    <div><h1>Suppliers</h1><div class="subtitle">Manage your vendor relationships</div></div>
+    <div class="actions"><button class="btn btn-primary" onclick="openSupplierModal()">+ Add Supplier</button></div>
+  </div>
+  <div class="card">
+    <div class="table-wrap"><table>
+      <thead><tr><th>Supplier</th><th>Product</th><th>Price/Unit</th><th>Unit</th><th>Lead Time</th><th>Last Order</th><th>Contact</th><th>Status</th><th>Actions</th></tr></thead>
+      <tbody id="suppBody"></tbody>
+    </table></div>
+  </div>
+</div>
+
+<!-- FINANCE -->
+<div class="page" id="page-finance">
+  <div class="page-header">
+    <div><h1>Financial Tracker</h1><div class="subtitle">Income, expenses, and net profit</div></div>
+    <div class="actions">
+      <button class="btn btn-primary" onclick="openFinanceModal('income')">+ Income</button>
+      <button class="btn btn-secondary" onclick="openFinanceModal('expense')">+ Expense</button>
+    </div>
+  </div>
+  <div class="stat-grid" id="financeStats"></div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px">
+    <div class="card">
+      <div class="section-head"><h3 style="color:#2D6A4F">📈 Income</h3></div>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Date</th><th>Description</th><th>Category</th><th>Amount</th><th></th></tr></thead>
+        <tbody id="incomeBody"></tbody>
+      </table></div>
+    </div>
+    <div class="card">
+      <div class="section-head"><h3 style="color:#C0392B">📉 Expenses</h3></div>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Date</th><th>Description</th><th>Category</th><th>Amount</th><th></th></tr></thead>
+        <tbody id="expenseBody"></tbody>
+      </table></div>
+    </div>
+  </div>
+</div>
+
+<!-- EVENTS -->
+<div class="page" id="page-events">
+  <div class="page-header">
+    <div><h1>Events & Catering</h1><div class="subtitle">Track your pipeline and pop-ups</div></div>
+    <div class="actions"><button class="btn btn-primary" onclick="openEventModal()">+ Add Event</button></div>
+  </div>
+  <div class="stat-grid" id="eventStats"></div>
+  <div class="card">
+    <div class="table-wrap"><table>
+      <thead><tr><th>Client</th><th>Date</th><th>Location</th><th>Items</th><th>Quote</th><th>Deposit</th><th>Balance</th><th>Status</th><th>Actions</th></tr></thead>
+      <tbody id="eventsBody"></tbody>
+    </table></div>
+  </div>
+</div>
+
+<!-- GOALS -->
+<div class="page" id="page-goals">
+  <div class="page-header">
+    <div><h1>Revenue Goals</h1><div class="subtitle">Track your monthly targets</div></div>
+  </div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:22px">
+    <div class="card">
+      <h3 style="margin-bottom:18px">Goal Settings</h3>
+      <div class="form-group" style="margin-bottom:16px">
+        <label>Monthly Revenue Goal</label>
+        <input id="goalAmount" type="number" placeholder="5000" oninput="saveGoal()">
+      </div>
+      <div class="form-group" style="margin-bottom:18px">
+        <label>Strategy Notes</label>
+        <textarea id="goalNotes" rows="4" placeholder="What's your plan to hit this goal?" oninput="saveGoal()"></textarea>
+      </div>
+      <h4 style="font-family:'Cormorant Garamond',serif;font-size:15px;margin-bottom:14px;color:var(--brown-mid)">Milestones</h4>
+      <div id="milestones"></div>
+    </div>
+    <div class="card">
+      <h3 style="margin-bottom:18px">This Month's Progress</h3>
+      <div id="goalProgress"></div>
+    </div>
+  </div>
+</div>
+
+<!-- REPORTS -->
+<div class="page" id="page-reports">
+  <div class="page-header">
+    <div><h1>Reports & Exports</h1><div class="subtitle">One-click PDF reports</div></div>
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:20px">
+    <div class="card" style="text-align:center;padding:36px 20px">
+      <div style="font-size:44px;margin-bottom:14px">📊</div>
+      <h3 style="font-size:17px;margin-bottom:8px">Monthly Summary</h3>
+      <p style="font-family:'Cormorant Garamond',serif;font-size:13px;font-style:italic;color:var(--brown-mid);margin-bottom:18px">Revenue, expenses, orders</p>
+      <button class="btn btn-primary" onclick="exportMonthlySummary()">Download PDF</button>
+    </div>
+    <div class="card" style="text-align:center;padding:36px 20px">
+      <div style="font-size:44px;margin-bottom:14px">🧮</div>
+      <h3 style="font-size:17px;margin-bottom:8px">Recipe Cost Report</h3>
+      <p style="font-family:'Cormorant Garamond',serif;font-size:13px;font-style:italic;color:var(--brown-mid);margin-bottom:18px">All recipes with breakdowns</p>
+      <button class="btn btn-primary" onclick="exportRecipeReport()">Download PDF</button>
+    </div>
+    <div class="card" style="text-align:center;padding:36px 20px">
+      <div style="font-size:44px;margin-bottom:14px">📦</div>
+      <h3 style="font-size:17px;margin-bottom:8px">Inventory Report</h3>
+      <p style="font-family:'Cormorant Garamond',serif;font-size:13px;font-style:italic;color:var(--brown-mid);margin-bottom:18px">Stock levels + shopping list</p>
+      <button class="btn btn-primary" onclick="exportInventoryReport()">Download PDF</button>
+    </div>
+    <div class="card" style="text-align:center;padding:36px 20px">
+      <div style="font-size:44px;margin-bottom:14px">👥</div>
+      <h3 style="font-size:17px;margin-bottom:8px">Customer List</h3>
+      <p style="font-family:'Cormorant Garamond',serif;font-size:13px;font-style:italic;color:var(--brown-mid);margin-bottom:18px">Full CRM export</p>
+      <button class="btn btn-primary" onclick="exportCustomerList()">Download PDF</button>
+    </div>
+  </div>
+</div>
+
+<!-- SYNC -->
+<div class="page" id="page-sync">
+  <div class="page-header">
+    <div><h1>Cloud Sync</h1><div class="subtitle">Access your data on any device</div></div>
+  </div>
+  <div style="max-width:480px">
+    <div class="card" style="margin-bottom:20px">
+      <h3 style="margin-bottom:18px">☁️ Sync Settings</h3>
+      <div class="form-group" style="margin-bottom:16px">
+        <label>Personal Sync Key</label>
+        <input id="syncKey" type="text" placeholder="e.g. mycafe2026">
+      </div>
+      <div style="display:flex;gap:10px;margin-top:16px">
+        <button class="btn btn-primary" onclick="connectSync()">Connect & Sync</button>
+        <button class="btn btn-danger" onclick="disconnectSync()">Disconnect</button>
+      </div>
+      <div id="syncMessage" style="margin-top:14px;font-size:13px"></div>
+    </div>
+    <div class="card">
+      <h3 style="margin-bottom:14px">📱 Using on a second device</h3>
+      <ol style="font-family:'Jost',sans-serif;font-size:13px;color:var(--brown-mid);line-height:2.2;padding-left:18px">
+        <li>Open the app on your second device</li>
+        <li>Go to <strong>Cloud Sync</strong> in the sidebar</li>
+        <li>Enter the <strong>same sync key</strong> you used here</li>
+        <li>Click <strong>Connect & Sync</strong> — your data loads automatically</li>
+      </ol>
+    </div>
+  </div>
+</div>
+
+</div><!-- end main -->
+
+<!-- ══ MODALS ══════════════════════════════════════ -->
+<div class="modal-overlay" id="menuModal">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal('menuModal')">✕</button>
+    <h3 id="menuModalTitle">Add Menu Item</h3>
+    <div class="form-grid">
+      <div class="form-group"><label>Item Name</label><input id="mName"></div>
+      <div class="form-group"><label>Category</label>
+        <select id="mCat"><option>Espresso Drinks</option><option>Cold Drinks</option><option>Hot Drinks</option><option>Food</option><option>Pastries</option><option>Other</option></select>
+      </div>
+      <div class="form-group"><label>Cost Price</label><input id="mCost" type="number" step="0.01"></div>
+      <div class="form-group"><label>Selling Price</label><input id="mPrice" type="number" step="0.01"></div>
+      <div class="form-group"><label>Availability</label>
+        <select id="mAvail"><option>Year-Round</option><option>Seasonal</option><option>Limited</option></select>
+      </div>
+      <div class="form-group"><label>Units Sold/Month</label><input id="mUnits" type="number" value="0"></div>
+    </div>
+    <input type="hidden" id="mEditId">
+    <div style="margin-top:20px;display:flex;gap:10px">
+      <button class="btn btn-primary" onclick="saveMenuItem()">Save Item</button>
+      <button class="btn btn-secondary" onclick="closeModal('menuModal')">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="orderModal">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal('orderModal')">✕</button>
+    <h3>Log Order</h3>
+    <div class="form-grid">
+      <div class="form-group"><label>Item Name</label><input id="oName"></div>
+      <div class="form-group"><label>Quantity</label><input id="oQty" type="number" value="1"></div>
+      <div class="form-group"><label>Total Amount</label><input id="oTotal" type="number" step="0.01"></div>
+      <div class="form-group"><label>Payment Method</label>
+        <select id="oPay"><option>Cash</option><option>Card</option><option>App</option></select>
+      </div>
+      <div class="form-group"><label>Date</label><input id="oDate" type="date"></div>
+      <div class="form-group"><label>Status</label>
+        <select id="oStatus"><option>Pending</option><option>Ready</option><option>Delivered</option><option>Cancelled</option></select>
+      </div>
+    </div>
+    <div style="margin-top:20px;display:flex;gap:10px">
+      <button class="btn btn-primary" onclick="saveOrder()">Save Order</button>
+      <button class="btn btn-secondary" onclick="closeModal('orderModal')">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="invModal">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal('invModal')">✕</button>
+    <h3 id="invModalTitle">Add Inventory Item</h3>
+    <div class="form-grid">
+      <div class="form-group"><label>Item Name</label><input id="invName"></div>
+      <div class="form-group"><label>Category</label>
+        <select id="invCat"><option>Coffee Beans</option><option>Milk & Dairy</option><option>Syrups & Flavors</option><option>Packaging</option><option>Food Items</option><option>Equipment</option><option>Other</option></select>
+      </div>
+      <div class="form-group"><label>Current Stock</label><input id="invStock" type="number" step="0.01"></div>
+      <div class="form-group"><label>Unit</label><input id="invUnit" placeholder="kg, L, pcs"></div>
+      <div class="form-group"><label>Minimum Level</label><input id="invMin" type="number" step="0.01"></div>
+      <div class="form-group"><label>Reorder Cost</label><input id="invCost" type="number" step="0.01"></div>
+      <div class="form-group" style="grid-column:1/-1"><label>Supplier</label><input id="invSupplier"></div>
+    </div>
+    <input type="hidden" id="invEditId">
+    <div style="margin-top:20px;display:flex;gap:10px">
+      <button class="btn btn-primary" onclick="saveInvItem()">Save</button>
+      <button class="btn btn-secondary" onclick="closeModal('invModal')">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="crmModal">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal('crmModal')">✕</button>
+    <h3 id="crmModalTitle">Add Customer</h3>
+    <div class="form-grid">
+      <div class="form-group"><label>Full Name</label><input id="cName"></div>
+      <div class="form-group"><label>Email</label><input id="cEmail" type="email"></div>
+      <div class="form-group"><label>Phone</label><input id="cPhone"></div>
+      <div class="form-group"><label>Instagram</label><input id="cInsta" placeholder="@handle"></div>
+      <div class="form-group"><label>Birthday</label><input id="cBday" type="date"></div>
+      <div class="form-group"><label>Visit Frequency</label>
+        <select id="cFreq"><option>Daily</option><option>Weekly</option><option>Monthly</option><option>Occasional</option></select>
+      </div>
+      <div class="form-group"><label>Favorite Order</label><input id="cFav"></div>
+      <div class="form-group"><label>Total Visits</label><input id="cVisits" type="number" value="0"></div>
+      <div class="form-group"><label>Total Spent</label><input id="cSpent" type="number" step="0.01" value="0"></div>
+      <div class="form-group" style="grid-column:1/-1"><label>Loyalty Notes</label><textarea id="cNotes" rows="2"></textarea></div>
+    </div>
+    <input type="hidden" id="cEditId">
+    <div style="margin-top:20px;display:flex;gap:10px">
+      <button class="btn btn-primary" onclick="saveCrmCustomer()">Save Customer</button>
+      <button class="btn btn-secondary" onclick="closeModal('crmModal')">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="supplierModal">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal('supplierModal')">✕</button>
+    <h3 id="suppModalTitle">Add Supplier</h3>
+    <div class="form-grid">
+      <div class="form-group"><label>Supplier Name</label><input id="sName"></div>
+      <div class="form-group"><label>Product Supplied</label><input id="sProduct"></div>
+      <div class="form-group"><label>Price/Unit</label><input id="sPrice" type="number" step="0.01"></div>
+      <div class="form-group"><label>Unit</label><input id="sUnit" placeholder="kg, L, pcs"></div>
+      <div class="form-group"><label>Lead Time (days)</label><input id="sLead" type="number"></div>
+      <div class="form-group"><label>Last Order Date</label><input id="sLastOrder" type="date"></div>
+      <div class="form-group"><label>Contact Email</label><input id="sEmail" type="email"></div>
+      <div class="form-group"><label>Contact Phone</label><input id="sPhone"></div>
+      <div class="form-group" style="grid-column:1/-1"><label>Notes</label><textarea id="sNotes" rows="2"></textarea></div>
+    </div>
+    <input type="hidden" id="sEditId">
+    <div style="margin-top:20px;display:flex;gap:10px">
+      <button class="btn btn-primary" onclick="saveSupplier()">Save Supplier</button>
+      <button class="btn btn-secondary" onclick="closeModal('supplierModal')">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="financeModal">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal('financeModal')">✕</button>
+    <h3 id="finModalTitle">Add Transaction</h3>
+    <input type="hidden" id="finType">
+    <div class="form-grid">
+      <div class="form-group"><label>Date</label><input id="finDate" type="date"></div>
+      <div class="form-group"><label>Description</label><input id="finDesc"></div>
+      <div class="form-group"><label>Category</label><select id="finCat"></select></div>
+      <div class="form-group"><label>Amount</label><input id="finAmount" type="number" step="0.01"></div>
+      <div class="form-group" style="grid-column:1/-1"><label>Notes</label><textarea id="finNotes" rows="2"></textarea></div>
+    </div>
+    <div style="margin-top:20px;display:flex;gap:10px">
+      <button class="btn btn-primary" onclick="saveFinance()">Save</button>
+      <button class="btn btn-secondary" onclick="closeModal('financeModal')">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="eventModal">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal('eventModal')">✕</button>
+    <h3 id="evtModalTitle">Add Event / Catering</h3>
+    <div class="form-grid">
+      <div class="form-group"><label>Client Name</label><input id="evtClient"></div>
+      <div class="form-group"><label>Event Date</label><input id="evtDate" type="date"></div>
+      <div class="form-group"><label>Location</label><input id="evtLoc"></div>
+      <div class="form-group"><label>Quote Amount</label><input id="evtQuote" type="number" step="0.01"></div>
+      <div class="form-group"><label>Deposit Paid</label><input id="evtDeposit" type="number" step="0.01" value="0"></div>
+      <div class="form-group"><label>Status</label>
+        <select id="evtStatus"><option>Inquiry</option><option>Confirmed</option><option>Delivered</option><option>Invoiced</option><option>Paid</option></select>
+      </div>
+      <div class="form-group" style="grid-column:1/-1"><label>Items Ordered</label><textarea id="evtItems" rows="2"></textarea></div>
+    </div>
+    <input type="hidden" id="evtEditId">
+    <div style="margin-top:20px;display:flex;gap:10px">
+      <button class="btn btn-primary" onclick="saveEvent()">Save Event</button>
+      <button class="btn btn-secondary" onclick="closeModal('eventModal')">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ══════════════════════════════════════════════
+//  MOBILE SIDEBAR
+// ══════════════════════════════════════════════
+function toggleSidebar() {
+  document.getElementById('sidebar').classList.toggle('open');
+  document.getElementById('overlay').classList.toggle('open');
+}
+
+// ══════════════════════════════════════════════
+//  DATA STORE
+// ══════════════════════════════════════════════
+const SUPABASE_URL = 'https://xespqzfubvtutzqjybfc.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_uBMHhWdGHcWg9mJb197wCA_jWLyx-Mj';
+
+let DB = {
+  profile: {}, recipes: [], menu: [], orders: [],
+  inventory: [], customers: [], suppliers: [],
+  income: [], expenses: [], events: [],
+  goals: { amount: 0, notes: '' }, syncKey: ''
+};
+
+function loadDB() {
+  const saved = localStorage.getItem('cscc_data');
+  if (saved) try { DB = { ...DB, ...JSON.parse(saved) }; } catch(e) {}
+}
+function saveDB() {
+  localStorage.setItem('cscc_data', JSON.stringify(DB));
+  if (DB.syncKey) syncToSupabase();
+}
+function getCurrency() { return DB.profile.currency || '$'; }
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2); }
+
+// ── NAVIGATION ─────────────────────────────────
+document.querySelectorAll('#nav a').forEach(a => {
+  a.addEventListener('click', () => {
+    document.querySelectorAll('#nav a').forEach(x => x.classList.remove('active'));
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    a.classList.add('active');
+    document.getElementById('page-' + a.dataset.page).classList.add('active');
+    renderPage(a.dataset.page);
+    // Close sidebar on mobile after nav
+    if (window.innerWidth <= 768) toggleSidebar();
+  });
+});
+
+function renderPage(page) {
+  const fn = {
+    dashboard: renderDashboard, profile: renderProfile,
+    recipes: renderRecipes, menu: renderMenu,
+    orders: renderOrders, inventory: renderInventory,
+    crm: renderCRM, suppliers: renderSuppliers,
+    finance: renderFinance, events: renderEvents,
+    goals: renderGoals, reports: ()=>{}, sync: renderSync
+  };
+  if (fn[page]) fn[page]();
+}
+
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+function openModal(id)  { document.getElementById(id).classList.add('open'); }
+document.querySelectorAll('.modal-overlay').forEach(m => {
+  m.addEventListener('click', e => { if(e.target===m) m.classList.remove('open'); });
+});
+
+// ══════════════════════════════════════════════
+//  DASHBOARD
+// ══════════════════════════════════════════════
+function renderDashboard() {
+  const cur = getCurrency(), now = new Date();
+  document.getElementById('dashDate').textContent =
+    now.toLocaleDateString('en-US',{weekday:'long',year:'numeric',month:'long',day:'numeric'});
+
+  const tm=now.getMonth(), ty=now.getFullYear();
+  const mInc  = DB.income.filter(i=>{const d=new Date(i.date);return d.getMonth()===tm&&d.getFullYear()===ty;});
+  const mExp  = DB.expenses.filter(e=>{const d=new Date(e.date);return d.getMonth()===tm&&d.getFullYear()===ty;});
+  const mOrds = DB.orders.filter(o=>{const d=new Date(o.date);return d.getMonth()===tm&&d.getFullYear()===ty;});
+  const ti=mInc.reduce((a,i)=>a+(parseFloat(i.amount)||0),0);
+  const te=mExp.reduce((a,e)=>a+(parseFloat(e.amount)||0),0);
+  const active=DB.orders.filter(o=>o.status==='Pending'||o.status==='Ready').length;
+  const prodCount={};
+  mOrds.forEach(o=>{prodCount[o.item]=(prodCount[o.item]||0)+(parseInt(o.qty)||1);});
+  const topProd=Object.entries(prodCount).sort((a,b)=>b[1]-a[1])[0];
+
+  document.getElementById('dashStats').innerHTML=`
+    <div class="stat-card"><div class="label">Monthly Revenue</div><div class="value">${cur}${ti.toFixed(2)}</div><div class="sub">This month</div></div>
+    <div class="stat-card" style="border-left-color:#C0392B"><div class="label">Monthly Expenses</div><div class="value">${cur}${te.toFixed(2)}</div><div class="sub">This month</div></div>
+    <div class="stat-card" style="border-left-color:${ti-te>=0?'#2D6A4F':'#C0392B'}"><div class="label">Net Profit</div><div class="value">${cur}${(ti-te).toFixed(2)}</div><div class="sub">This month</div></div>
+    <div class="stat-card" style="border-left-color:#2C5F8A"><div class="label">Active Orders</div><div class="value">${active}</div><div class="sub">Pending + Ready</div></div>
+    <div class="stat-card" style="border-left-color:#8B5E3C"><div class="label">Top Product</div><div class="value" style="font-size:16px">${topProd?topProd[0]:'—'}</div><div class="sub">${topProd?topProd[1]+' units':'No orders yet'}</div></div>
+  `;
+
+  const goal=parseFloat(DB.goals.amount)||0;
+  const pct=goal>0?Math.min(100,(ti/goal)*100):0;
+  const rem=goal-ti, daysLeft=new Date(ty,tm+1,0).getDate()-now.getDate();
+  const dailyN=daysLeft>0&&rem>0?rem/daysLeft:0;
+  document.getElementById('dashGoal').innerHTML=`
+    <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:10px">
+      <span>${cur}${ti.toFixed(2)} earned</span>
+      <span style="color:var(--brown-mid)">Goal: ${cur}${goal.toFixed(2)}</span>
+    </div>
+    <div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div>
+    <div style="margin-top:8px;font-size:12px;color:var(--brown-mid)">${pct.toFixed(1)}% of goal${rem>0?` · ${cur}${rem.toFixed(2)} remaining`:' · 🎉 Goal hit!'}</div>
+    ${dailyN>0?`<div style="margin-top:4px;font-size:12px;color:var(--brown-mid)">Need ${cur}${dailyN.toFixed(2)}/day for ${daysLeft} days left</div>`:''}
+  `;
+
+  const alerts=[];
+  DB.inventory.forEach(i=>{
+    const s=parseFloat(i.stock)||0,m=parseFloat(i.min)||0;
+    if(s<=0) alerts.push({type:'danger',msg:`📦 ${i.name} is OUT OF STOCK`});
+    else if(s<=m) alerts.push({type:'warn',msg:`⚠ ${i.name} below minimum (${s} ${i.unit})`});
+  });
+  DB.customers.forEach(c=>{
+    if(!c.birthday) return;
+    const b=new Date(c.birthday),ny=now.getFullYear();
+    let nb=new Date(ny,b.getMonth(),b.getDate()); if(nb<now) nb.setFullYear(ny+1);
+    const diff=Math.ceil((nb-now)/(864e5));
+    if(diff<=30) alerts.push({type:'info',msg:`🎂 ${c.name}'s birthday in ${diff} day${diff===1?'':'s'}`});
+  });
+  DB.events.forEach(ev=>{
+    if(!ev.date||ev.status==='Paid') return;
+    const diff=Math.ceil((new Date(ev.date)-now)/(864e5));
+    if(diff>=0&&diff<=7) alerts.push({type:'info',msg:`🎪 Event for ${ev.client} in ${diff} day${diff===1?'':'s'}`});
+  });
+
+  const alertEl=document.getElementById('dashAlerts');
+  alertEl.innerHTML=alerts.length
+    ? alerts.slice(0,5).map(a=>`<div class="alert alert-${a.type}">${a.msg}</div>`).join('')
+    : '<p style="font-size:13px;color:var(--brown-mid);font-family:\'Cormorant Garamond\',serif;font-style:italic">✅ All clear — no alerts right now.</p>';
+
+  const recent=[...DB.orders].sort((a,b)=>new Date(b.date)-new Date(a.date)).slice(0,5);
+  document.getElementById('dashRecentOrders').innerHTML=recent.length?`
+    <div class="table-wrap"><table>
+      <thead><tr><th>Date</th><th>Item</th><th>Total</th><th>Status</th></tr></thead>
+      <tbody>${recent.map(o=>`<tr>
+        <td>${o.date}</td><td>${o.item}</td>
+        <td>${cur}${parseFloat(o.total||0).toFixed(2)}</td>
+        <td>${statusBadge(o.status)}</td>
+      </tr>`).join('')}</tbody>
+    </table></div>`
+    :'<p style="font-family:\'Cormorant Garamond\',serif;font-style:italic;font-size:14px;color:var(--brown-mid)">No orders yet. Log your first order.</p>';
+}
+
+// ══════════════════════════════════════════════
+//  PROFILE
+// ══════════════════════════════════════════════
+const profileFields=[
+  {key:'shopName',label:'Shop Name',type:'text'},
+  {key:'owner',label:'Owner Name',type:'text'},
+  {key:'address',label:'Address',type:'text'},
+  {key:'email',label:'Email',type:'email'},
+  {key:'phone',label:'Phone',type:'text'},
+  {key:'instagram',label:'Instagram',type:'text',placeholder:'@handle'},
+  {key:'currency',label:'Currency Symbol',type:'text',placeholder:'$'},
+  {key:'hourlyRate',label:'Hourly Rate',type:'number',step:'0.01'},
+  {key:'overhead',label:'Overhead %',type:'number'},
+  {key:'waste',label:'Waste %',type:'number'},
+];
+function renderProfile(){
+  document.getElementById('profileForm').innerHTML=profileFields.map(f=>`
+    <div class="form-group">
+      <label>${f.label}</label>
+      <input id="prof_${f.key}" type="${f.type||'text'}" ${f.step?'step='+f.step:''} ${f.placeholder?`placeholder="${f.placeholder}"`:''}
+        value="${DB.profile[f.key]||''}">
+    </div>`).join('');
+}
+function saveProfile(){
+  profileFields.forEach(f=>{DB.profile[f.key]=document.getElementById('prof_'+f.key).value;});
+  saveDB(); updateSidebarShop(); alert('✅ Profile saved!');
+}
+function updateSidebarShop(){
+  document.getElementById('sidebarShopName').textContent=DB.profile.shopName||'';
+}
+
+// ══════════════════════════════════════════════
+//  RECIPES
+// ══════════════════════════════════════════════
+let ingredients=[];
+function renderRecipes(){ renderIngredients(); renderSavedRecipes(); }
+function addIngredient(){ ingredients.push({name:'',qty:0,unit:'',cost:0}); renderIngredients(); }
+function renderIngredients(){
+  document.getElementById('ingredientList').innerHTML=ingredients.map((ing,i)=>`
+    <div class="ingredient-row">
+      <input placeholder="Ingredient name" value="${ing.name}" oninput="ingredients[${i}].name=this.value">
+      <input type="number" placeholder="Qty" value="${ing.qty||''}" oninput="ingredients[${i}].qty=parseFloat(this.value)||0">
+      <input placeholder="Unit" value="${ing.unit}" oninput="ingredients[${i}].unit=this.value">
+      <input type="number" step="0.001" placeholder="Cost/unit" value="${ing.cost||''}" oninput="ingredients[${i}].cost=parseFloat(this.value)||0">
+      <button onclick="removeIngredient(${i})" style="background:#fde8e8;border:none;border-radius:6px;cursor:pointer;color:#c0392b;font-size:14px;width:36px;height:36px">✕</button>
+    </div>`).join('');
+}
+function removeIngredient(i){ ingredients.splice(i,1); renderIngredients(); }
+function newRecipe(){
+  ingredients=[]; document.getElementById('rName').value='';
+  renderIngredients();
+  document.getElementById('recipeResult').innerHTML='<h4>Cost Breakdown</h4><p style="color:rgba(245,236,215,0.4);font-size:13px;font-family:\'Cormorant Garamond\',serif;font-style:italic">Fill in the form and click Calculate</p>';
+}
+function calcRecipe(){
+  const cur=getCurrency();
+  const name=document.getElementById('rName').value||'Unnamed';
+  const yld=parseFloat(document.getElementById('rYield').value)||1;
+  const laborHrs=parseFloat(document.getElementById('rLabor').value)||0;
+  const pkgCost=parseFloat(document.getElementById('rPkg').value)||0;
+  const overheadPct=parseFloat(document.getElementById('rOverhead').value)||0;
+  const wastePct=parseFloat(document.getElementById('rWaste').value)||0;
+  const hourlyRate=parseFloat(DB.profile.hourlyRate)||16;
+  const ingCost=ingredients.reduce((a,i)=>a+(i.qty*i.cost),0);
+  const laborCost=laborHrs*hourlyRate;
+  const pkgTotal=pkgCost*yld;
+  const sub=ingCost+laborCost+pkgTotal;
+  const overhead=sub*(overheadPct/100);
+  const waste=sub*(wastePct/100);
+  const batch=sub+overhead+waste;
+  const perUnit=batch/yld;
+  const suggested=perUnit*2.8;
+  document.getElementById('recipeResult').innerHTML=`
+    <h4>Cost Breakdown — ${name}</h4>
+    <div class="result-row"><span class="rl">Ingredient Cost</span><span class="rv">${cur}${ingCost.toFixed(2)}</span></div>
+    <div class="result-row"><span class="rl">Labor (${laborHrs}h × ${cur}${hourlyRate}/hr)</span><span class="rv">${cur}${laborCost.toFixed(2)}</span></div>
+    <div class="result-row"><span class="rl">Packaging (${yld} units)</span><span class="rv">${cur}${pkgTotal.toFixed(2)}</span></div>
+    <div class="result-row"><span class="rl">Overhead (${overheadPct}%)</span><span class="rv">${cur}${overhead.toFixed(2)}</span></div>
+    <div class="result-row"><span class="rl">Waste (${wastePct}%)</span><span class="rv">${cur}${waste.toFixed(2)}</span></div>
+    <div class="result-row" style="margin-top:10px;padding-top:10px;border-top:1px solid rgba(196,154,108,0.3)">
+      <span class="rl">TOTAL BATCH COST</span><span class="rv result-total">${cur}${batch.toFixed(2)}</span>
+    </div>
+    <div class="result-row"><span class="rl">COST PER UNIT (÷${yld})</span><span class="rv result-total">${cur}${perUnit.toFixed(2)}</span></div>
+    <div class="result-row" style="margin-top:6px;padding-top:6px">
+      <span class="rl" style="color:rgba(245,236,215,0.8)">Suggested Min Price (×2.8)</span>
+      <span style="font-family:'Fraunces',serif;font-size:22px;color:var(--cream);font-weight:600">${cur}${suggested.toFixed(2)}</span>
+    </div>`;
+  return {name,yld,laborHrs,pkgCost,overheadPct,wastePct,ingCost,laborCost,pkgTotal,overhead,waste,batch,perUnit,suggested,ingredients:[...ingredients],category:document.getElementById('rCat').value};
+}
+function saveRecipe(){
+  const r=calcRecipe();
+  if(!document.getElementById('rName').value.trim()){alert('Please enter a recipe name');return;}
+  DB.recipes.push({id:uid(),...r}); saveDB(); renderSavedRecipes(); alert('✅ Recipe saved!');
+}
+function renderSavedRecipes(){
+  const cur=getCurrency(), el=document.getElementById('savedRecipesList');
+  el.innerHTML=DB.recipes.length
+    ? DB.recipes.map((r,i)=>`
+      <div style="padding:11px 0;border-bottom:1px solid rgba(196,154,108,0.12);display:flex;justify-content:space-between;align-items:center">
+        <div>
+          <div style="font-weight:500;font-size:13px">${r.name}</div>
+          <div style="font-family:'Cormorant Garamond',serif;font-size:12px;color:var(--brown-mid);font-style:italic">${r.category} · ${cur}${r.perUnit.toFixed(2)}/unit · Min: ${cur}${r.suggested.toFixed(2)}</div>
+        </div>
+        <button class="btn btn-danger btn-sm" onclick="deleteRecipe(${i})">✕</button>
+      </div>`).join('')
+    :'<p style="font-family:\'Cormorant Garamond\',serif;font-style:italic;font-size:13px;color:var(--brown-mid)">No saved recipes yet.</p>';
+}
+function deleteRecipe(i){if(confirm('Delete recipe?')){DB.recipes.splice(i,1);saveDB();renderSavedRecipes();}}
+
+// ══════════════════════════════════════════════
+//  MENU
+// ══════════════════════════════════════════════
+function openMenuModal(id){
+  document.getElementById('menuModalTitle').textContent=id?'Edit Menu Item':'Add Menu Item';
+  if(id){
+    const item=DB.menu.find(m=>m.id===id);
+    document.getElementById('mName').value=item.name;
+    document.getElementById('mCat').value=item.category;
+    document.getElementById('mCost').value=item.cost;
+    document.getElementById('mPrice').value=item.price;
+    document.getElementById('mAvail').value=item.availability;
+    document.getElementById('mUnits').value=item.units;
+    document.getElementById('mEditId').value=id;
+  } else {
+    ['mName','mCost','mPrice'].forEach(f=>document.getElementById(f).value='');
+    document.getElementById('mUnits').value='0';
+    document.getElementById('mEditId').value='';
+  }
+  openModal('menuModal');
+}
+function saveMenuItem(){
+  const editId=document.getElementById('mEditId').value;
+  const item={id:editId||uid(),name:document.getElementById('mName').value,
+    category:document.getElementById('mCat').value,
+    cost:parseFloat(document.getElementById('mCost').value)||0,
+    price:parseFloat(document.getElementById('mPrice').value)||0,
+    availability:document.getElementById('mAvail').value,
+    units:parseInt(document.getElementById('mUnits').value)||0};
+  if(editId){const idx=DB.menu.findIndex(m=>m.id===editId);DB.menu[idx]=item;}
+  else DB.menu.push(item);
+  saveDB(); closeModal('menuModal'); renderMenu();
+}
+function renderMenu(){
+  const cur=getCurrency();
+  document.getElementById('menuBody').innerHTML=DB.menu.map(item=>{
+    const margin=item.price>0?((item.price-item.cost)/item.price*100):0;
+    const low=margin<40;
+    return `<tr style="${low?'background:#fff8f8':''}">
+      <td><strong>${item.name}</strong></td>
+      <td><span class="badge badge-gray">${item.category}</span></td>
+      <td>${cur}${item.cost.toFixed(2)}</td>
+      <td>${cur}${item.price.toFixed(2)}</td>
+      <td style="color:${low?'#C0392B':'#2D6A4F'};font-weight:600">${margin.toFixed(1)}%${low?' ⚠':''}</td>
+      <td><span class="badge ${item.availability==='Year-Round'?'badge-green':item.availability==='Seasonal'?'badge-yellow':'badge-blue'}">${item.availability}</span></td>
+      <td>${item.units}</td>
+      <td>${cur}${(item.units*item.price).toFixed(2)}</td>
+      <td style="white-space:nowrap">
+        <button class="btn btn-secondary btn-sm" onclick="openMenuModal('${item.id}')">Edit</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteMenuItem('${item.id}')">✕</button>
+      </td>
+    </tr>`;
+  }).join('');
+}
+function deleteMenuItem(id){if(confirm('Delete?')){DB.menu=DB.menu.filter(m=>m.id!==id);saveDB();renderMenu();}}
+
+// ══════════════════════════════════════════════
+//  ORDERS
+// ══════════════════════════════════════════════
+function openOrderModal(){
+  document.getElementById('oDate').value=new Date().toISOString().split('T')[0];
+  document.getElementById('oName').value='';
+  document.getElementById('oQty').value='1';
+  document.getElementById('oTotal').value='';
+  openModal('orderModal');
+}
+function saveOrder(){
+  DB.orders.push({id:uid(),item:document.getElementById('oName').value,
+    qty:document.getElementById('oQty').value,
+    total:parseFloat(document.getElementById('oTotal').value)||0,
+    payment:document.getElementById('oPay').value,
+    date:document.getElementById('oDate').value,
+    status:document.getElementById('oStatus').value});
+  saveDB(); closeModal('orderModal'); renderOrders();
+}
+function renderOrders(){
+  const cur=getCurrency();
+  const sf=document.getElementById('orderStatusFilter').value;
+  const pf=document.getElementById('orderPayFilter').value;
+  let filtered=[...DB.orders];
+  if(sf) filtered=filtered.filter(o=>o.status===sf);
+  if(pf) filtered=filtered.filter(o=>o.payment===pf);
+  filtered.sort((a,b)=>new Date(b.date)-new Date(a.date));
+  const todayStr=new Date().toISOString().split('T')[0];
+  const today=DB.orders.filter(o=>o.date===todayStr);
+  const todayRev=today.reduce((a,o)=>a+(parseFloat(o.total)||0),0);
+  const totalRev=DB.orders.reduce((a,o)=>a+(parseFloat(o.total)||0),0);
+  document.getElementById('orderStats').innerHTML=`
+    <div class="stat-card"><div class="label">Today's Revenue</div><div class="value">${cur}${todayRev.toFixed(2)}</div><div class="sub">${today.length} orders</div></div>
+    <div class="stat-card"><div class="label">Total Orders</div><div class="value">${DB.orders.length}</div></div>
+    <div class="stat-card"><div class="label">All-Time Revenue</div><div class="value">${cur}${totalRev.toFixed(2)}</div></div>
+    <div class="stat-card" style="border-left-color:#D4860B"><div class="label">Pending</div><div class="value">${DB.orders.filter(o=>o.status==='Pending').length}</div></div>`;
+  document.getElementById('ordersBody').innerHTML=filtered.map(o=>`
+    <tr>
+      <td>${o.date}</td><td>${o.item}</td><td>${o.qty}</td>
+      <td>${cur}${parseFloat(o.total||0).toFixed(2)}</td>
+      <td><span class="badge badge-gray">${o.payment}</span></td>
+      <td>${statusBadge(o.status)}</td>
+      <td style="white-space:nowrap">
+        <select onchange="updateOrderStatus('${o.id}',this.value)" style="padding:4px 8px;border:1.5px solid var(--camel-lt);border-radius:6px;font-size:11px;background:var(--cream-light);font-family:'Jost',sans-serif">
+          ${['Pending','Ready','Delivered','Cancelled'].map(s=>`<option${s===o.status?' selected':''}>${s}</option>`).join('')}
+        </select>
+        <button class="btn btn-danger btn-sm" onclick="deleteOrder('${o.id}')">✕</button>
+      </td>
+    </tr>`).join('');
+}
+function updateOrderStatus(id,status){const o=DB.orders.find(x=>x.id===id);if(o){o.status=status;saveDB();}}
+function deleteOrder(id){DB.orders=DB.orders.filter(o=>o.id!==id);saveDB();renderOrders();}
+function statusBadge(s){
+  const map={Pending:'yellow',Ready:'blue',Delivered:'green',Cancelled:'red',Confirmed:'green',Paid:'green',Inquiry:'gray',Invoiced:'blue'};
+  return `<span class="badge badge-${map[s]||'gray'}">${s}</span>`;
+}
+
+// ══════════════════════════════════════════════
+//  INVENTORY
+// ══════════════════════════════════════════════
+function openInvModal(id){
+  document.getElementById('invModalTitle').textContent=id?'Edit Item':'Add Inventory Item';
+  if(id){
+    const item=DB.inventory.find(x=>x.id===id);
+    document.getElementById('invName').value=item.name;
+    document.getElementById('invCat').value=item.category;
+    document.getElementById('invStock').value=item.stock;
+    document.getElementById('invUnit').value=item.unit;
+    document.getElementById('invMin').value=item.min;
+    document.getElementById('invCost').value=item.reorderCost||'';
+    document.getElementById('invSupplier').value=item.supplier||'';
+    document.getElementById('invEditId').value=id;
+  } else {
+    ['invName','invStock','invUnit','invMin','invCost','invSupplier'].forEach(f=>document.getElementById(f).value='');
+    document.getElementById('invEditId').value='';
+  }
+  openModal('invModal');
+}
+function saveInvItem(){
+  const editId=document.getElementById('invEditId').value;
+  const item={id:editId||uid(),name:document.getElementById('invName').value,
+    category:document.getElementById('invCat').value,
+    stock:parseFloat(document.getElementById('invStock').value)||0,
+    unit:document.getElementById('invUnit').value,
+    min:parseFloat(document.getElementById('invMin').value)||0,
+    reorderCost:parseFloat(document.getElementById('invCost').value)||0,
+    supplier:document.getElementById('invSupplier').value};
+  if(editId){const idx=DB.inventory.findIndex(x=>x.id===editId);DB.inventory[idx]=item;}
+  else DB.inventory.push(item);
+  saveDB(); closeModal('invModal'); renderInventory();
+}
+function renderInventory(){
+  const cur=getCurrency();
+  const cf=document.getElementById('invCatFilter').value;
+  const items=cf?DB.inventory.filter(i=>i.category===cf):DB.inventory;
+  const need=DB.inventory.filter(i=>parseFloat(i.stock)<=parseFloat(i.min));
+  const sl=document.getElementById('shoppingList');
+  sl.innerHTML=need.length?`
+    <div class="card" style="border-left:3px solid #C0392B">
+      <h3 style="color:#C0392B;margin-bottom:12px">🛒 Shopping List (${need.length} items)</h3>
+      ${need.map(i=>`<div style="padding:5px 0;font-size:13px;border-bottom:1px solid rgba(196,154,108,0.1)">
+        <strong>${i.name}</strong> — ${i.stock} ${i.unit} left (min: ${i.min}) ${i.reorderCost?`· Est. ${cur}${i.reorderCost}`:''} ${i.supplier?`· ${i.supplier}`:''}
+      </div>`).join('')}
+    </div>`:'';
+  document.getElementById('invBody').innerHTML=items.map(i=>{
+    const s=parseFloat(i.stock)||0,m=parseFloat(i.min)||0;
+    const status=s<=0?'OUT':s<=m?'REORDER':'OK';
+    return `<tr>
+      <td><strong>${i.name}</strong></td>
+      <td><span class="badge badge-gray">${i.category}</span></td>
+      <td>${s}</td><td>${i.unit}</td><td>${m}</td>
+      <td><span class="badge ${status==='OK'?'badge-green':status==='REORDER'?'badge-yellow':'badge-red'}">${status}</span></td>
+      <td>${i.reorderCost?cur+i.reorderCost:'—'}</td>
+      <td>${i.supplier||'—'}</td>
+      <td style="white-space:nowrap">
+        <button class="btn btn-secondary btn-sm" onclick="openInvModal('${i.id}')">Edit</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteInvItem('${i.id}')">✕</button>
+      </td>
+    </tr>`;
+  }).join('');
+}
+function deleteInvItem(id){if(confirm('Delete?')){DB.inventory=DB.inventory.filter(x=>x.id!==id);saveDB();renderInventory();}}
+
+// ══════════════════════════════════════════════
+//  CRM
+// ══════════════════════════════════════════════
+function openCrmModal(id){
+  document.getElementById('crmModalTitle').textContent=id?'Edit Customer':'Add Customer';
+  if(id){
+    const c=DB.customers.find(x=>x.id===id);
+    document.getElementById('cName').value=c.name||'';
+    document.getElementById('cEmail').value=c.email||'';
+    document.getElementById('cPhone').value=c.phone||'';
+    document.getElementById('cInsta').value=c.instagram||'';
+    document.getElementById('cBday').value=c.birthday||'';
+    document.getElementById('cFav').value=c.favorite||'';
+    document.getElementById('cFreq').value=c.frequency||'Weekly';
+    document.getElementById('cVisits').value=c.visits||0;
+    document.getElementById('cSpent').value=c.spent||0;
+    document.getElementById('cNotes').value=c.notes||'';
+    document.getElementById('cEditId').value=id;
+  } else {
+    ['cName','cEmail','cPhone','cInsta','cBday','cFav','cNotes'].forEach(f=>document.getElementById(f).value='');
+    document.getElementById('cVisits').value=0;
+    document.getElementById('cSpent').value=0;
+    document.getElementById('cEditId').value='';
+  }
+  openModal('crmModal');
+}
+function saveCrmCustomer(){
+  const editId=document.getElementById('cEditId').value;
+  const c={id:editId||uid(),name:document.getElementById('cName').value,
+    email:document.getElementById('cEmail').value,phone:document.getElementById('cPhone').value,
+    instagram:document.getElementById('cInsta').value,birthday:document.getElementById('cBday').value,
+    favorite:document.getElementById('cFav').value,frequency:document.getElementById('cFreq').value,
+    visits:parseInt(document.getElementById('cVisits').value)||0,
+    spent:parseFloat(document.getElementById('cSpent').value)||0,
+    notes:document.getElementById('cNotes').value};
+  if(editId){const idx=DB.customers.findIndex(x=>x.id===editId);DB.customers[idx]=c;}
+  else DB.customers.push(c);
+  saveDB(); closeModal('crmModal'); renderCRM();
+}
+function renderCRM(){
+  const cur=getCurrency();
+  const top3=[...DB.customers].sort((a,b)=>(b.spent||0)-(a.spent||0)).slice(0,3);
+  document.getElementById('topCustomers').innerHTML=top3.length?`
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px">
+      ${top3.map((c,i)=>`<div class="card" style="border-top:3px solid ${['#C49A6C','#8B7355','#6B5A3E'][i]}">
+        <div style="font-family:'Jost',sans-serif;font-size:10px;color:var(--camel);font-weight:600;text-transform:uppercase;letter-spacing:1px">Top ${i+1}</div>
+        <div style="font-family:'Fraunces',serif;font-size:16px;margin:5px 0">${c.name}</div>
+        <div style="font-size:12px;color:var(--brown-mid)">${cur}${(c.spent||0).toFixed(2)} · ${c.visits||0} visits</div>
+      </div>`).join('')}
+    </div>`:'';
+  document.getElementById('crmBody').innerHTML=DB.customers.map(c=>`
+    <tr>
+      <td><strong>${c.name}</strong></td>
+      <td>${c.email||'—'}</td><td>${c.phone||'—'}</td>
+      <td>${c.favorite||'—'}</td>
+      <td>${c.visits||0}</td>
+      <td>${cur}${(c.spent||0).toFixed(2)}</td>
+      <td>${c.birthday?new Date(c.birthday).toLocaleDateString():'—'}</td>
+      <td style="white-space:nowrap">
+        <button class="btn btn-secondary btn-sm" onclick="openCrmModal('${c.id}')">Edit</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteCrm('${c.id}')">✕</button>
+      </td>
+    </tr>`).join('');
+}
+function deleteCrm(id){if(confirm('Delete?')){DB.customers=DB.customers.filter(x=>x.id!==id);saveDB();renderCRM();}}
+
+// ══════════════════════════════════════════════
+//  SUPPLIERS
+// ══════════════════════════════════════════════
+function openSupplierModal(id){
+  if(id){
+    const s=DB.suppliers.find(x=>x.id===id);
+    ['sName','sProduct','sUnit','sEmail','sPhone','sNotes'].forEach(f=>{
+      const k=f.replace('s','').charAt(0).toLowerCase()+f.replace('s','').slice(1);
+      document.getElementById(f).value=s[k]||s[f.replace('s','').toLowerCase()]||'';
+    });
+    document.getElementById('sName').value=s.name||'';
+    document.getElementById('sProduct').value=s.product||'';
+    document.getElementById('sPrice').value=s.price||'';
+    document.getElementById('sUnit').value=s.unit||'';
+    document.getElementById('sLead').value=s.lead||'';
+    document.getElementById('sLastOrder').value=s.lastOrder||'';
+    document.getElementById('sEmail').value=s.email||'';
+    document.getElementById('sPhone').value=s.phone||'';
+    document.getElementById('sNotes').value=s.notes||'';
+    document.getElementById('sEditId').value=id;
+  } else {
+    ['sName','sProduct','sPrice','sUnit','sLead','sLastOrder','sEmail','sPhone','sNotes'].forEach(f=>document.getElementById(f).value='');
+    document.getElementById('sEditId').value='';
+  }
+  openModal('supplierModal');
+}
+function saveSupplier(){
+  const editId=document.getElementById('sEditId').value;
+  const s={id:editId||uid(),name:document.getElementById('sName').value,
+    product:document.getElementById('sProduct').value,
+    price:parseFloat(document.getElementById('sPrice').value)||0,
+    unit:document.getElementById('sUnit').value,lead:document.getElementById('sLead').value,
+    lastOrder:document.getElementById('sLastOrder').value,
+    email:document.getElementById('sEmail').value,phone:document.getElementById('sPhone').value,
+    notes:document.getElementById('sNotes').value};
+  if(editId){const idx=DB.suppliers.findIndex(x=>x.id===editId);DB.suppliers[idx]=s;}
+  else DB.suppliers.push(s);
+  saveDB(); closeModal('supplierModal'); renderSuppliers();
+}
+function renderSuppliers(){
+  const cur=getCurrency(),now=new Date();
+  document.getElementById('suppBody').innerHTML=DB.suppliers.map(s=>{
+    const stale=s.lastOrder&&((now-new Date(s.lastOrder))/(864e5))>30;
+    return `<tr style="${stale?'background:#fff8f8':''}">
+      <td><strong>${s.name}</strong></td>
+      <td>${s.product||'—'}</td>
+      <td>${cur}${(s.price||0).toFixed(2)}</td>
+      <td>${s.unit||'—'}</td>
+      <td>${s.lead||'—'} days</td>
+      <td>${s.lastOrder||'—'}</td>
+      <td style="font-size:12px">${s.email||''} ${s.phone?'· '+s.phone:''}</td>
+      <td>${stale?'<span class="badge badge-yellow">⚠ Stale</span>':'<span class="badge badge-green">Active</span>'}</td>
+      <td style="white-space:nowrap">
+        <button class="btn btn-secondary btn-sm" onclick="openSupplierModal('${s.id}')">Edit</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteSupplier('${s.id}')">✕</button>
+      </td>
+    </tr>`;
+  }).join('');
+}
+function deleteSupplier(id){if(confirm('Delete?')){DB.suppliers=DB.suppliers.filter(x=>x.id!==id);saveDB();renderSuppliers();}}
+
+// ══════════════════════════════════════════════
+//  FINANCE
+// ══════════════════════════════════════════════
+const incomeCats=['Coffee Sales','Food Sales','Merchandise','Catering','Other'];
+const expenseCats=['Coffee Beans','Dairy','Syrups','Packaging','Rent','Utilities','Staff','Marketing','Other'];
+function openFinanceModal(type){
+  document.getElementById('finModalTitle').textContent=type==='income'?'📈 Add Income':'📉 Add Expense';
+  document.getElementById('finType').value=type;
+  document.getElementById('finDate').value=new Date().toISOString().split('T')[0];
+  ['finDesc','finNotes'].forEach(f=>document.getElementById(f).value='');
+  document.getElementById('finAmount').value='';
+  document.getElementById('finCat').innerHTML=(type==='income'?incomeCats:expenseCats).map(c=>`<option>${c}</option>`).join('');
+  openModal('financeModal');
+}
+function saveFinance(){
+  const type=document.getElementById('finType').value;
+  const entry={id:uid(),date:document.getElementById('finDate').value,
+    desc:document.getElementById('finDesc').value,
+    category:document.getElementById('finCat').value,
+    amount:parseFloat(document.getElementById('finAmount').value)||0,
+    notes:document.getElementById('finNotes').value};
+  if(type==='income') DB.income.push(entry);
+  else DB.expenses.push(entry);
+  saveDB(); closeModal('financeModal'); renderFinance();
+}
+function renderFinance(){
+  const cur=getCurrency(),now=new Date(),tm=now.getMonth(),ty=now.getFullYear();
+  const mI=DB.income.filter(i=>{const d=new Date(i.date);return d.getMonth()===tm&&d.getFullYear()===ty;});
+  const mE=DB.expenses.filter(e=>{const d=new Date(e.date);return d.getMonth()===tm&&d.getFullYear()===ty;});
+  const ti=DB.income.reduce((a,i)=>a+(parseFloat(i.amount)||0),0);
+  const te=DB.expenses.reduce((a,e)=>a+(parseFloat(e.amount)||0),0);
+  const mi=mI.reduce((a,i)=>a+(parseFloat(i.amount)||0),0);
+  const me=mE.reduce((a,e)=>a+(parseFloat(e.amount)||0),0);
+  document.getElementById('financeStats').innerHTML=`
+    <div class="stat-card"><div class="label">Total Income</div><div class="value">${cur}${ti.toFixed(2)}</div><div class="sub">All time</div></div>
+    <div class="stat-card" style="border-left-color:#C0392B"><div class="label">Total Expenses</div><div class="value">${cur}${te.toFixed(2)}</div><div class="sub">All time</div></div>
+    <div class="stat-card" style="border-left-color:${ti-te>=0?'#2D6A4F':'#C0392B'}"><div class="label">Net Profit</div><div class="value">${cur}${(ti-te).toFixed(2)}</div><div class="sub">All time</div></div>
+    <div class="stat-card" style="border-left-color:#8B5E3C"><div class="label">This Month Net</div><div class="value">${cur}${(mi-me).toFixed(2)}</div><div class="sub">Month profit</div></div>`;
+  const rows=(items,cont)=>{
+    document.getElementById(cont).innerHTML=[...items].sort((a,b)=>new Date(b.date)-new Date(a.date)).map(i=>`
+      <tr>
+        <td>${i.date}</td><td>${i.desc}</td>
+        <td><span class="badge badge-gray">${i.category}</span></td>
+        <td><strong>${cur}${parseFloat(i.amount).toFixed(2)}</strong></td>
+        <td><button onclick="deleteFin('${i.id}','${cont==='incomeBody'?'income':'expense'}')" style="background:none;border:none;cursor:pointer;color:#c0392b;font-size:15px">✕</button></td>
+      </tr>`).join('');
+  };
+  rows(DB.income,'incomeBody'); rows(DB.expenses,'expenseBody');
+}
+function deleteFin(id,type){
+  if(type==='income') DB.income=DB.income.filter(x=>x.id!==id);
+  else DB.expenses=DB.expenses.filter(x=>x.id!==id);
+  saveDB(); renderFinance();
+}
+
+// ══════════════════════════════════════════════
+//  EVENTS
+// ══════════════════════════════════════════════
+function openEventModal(id){
+  document.getElementById('evtModalTitle').textContent=id?'Edit Event':'Add Event / Catering';
+  if(id){
+    const ev=DB.events.find(x=>x.id===id);
+    document.getElementById('evtClient').value=ev.client||'';
+    document.getElementById('evtDate').value=ev.date||'';
+    document.getElementById('evtLoc').value=ev.location||'';
+    document.getElementById('evtQuote').value=ev.quote||'';
+    document.getElementById('evtDeposit').value=ev.deposit||0;
+    document.getElementById('evtStatus').value=ev.status||'Inquiry';
+    document.getElementById('evtItems').value=ev.items||'';
+    document.getElementById('evtEditId').value=id;
+  } else {
+    ['evtClient','evtDate','evtLoc','evtItems'].forEach(f=>document.getElementById(f).value='');
+    document.getElementById('evtQuote').value='';
+    document.getElementById('evtDeposit').value=0;
+    document.getElementById('evtEditId').value='';
+  }
+  openModal('eventModal');
+}
+function saveEvent(){
+  const editId=document.getElementById('evtEditId').value;
+  const ev={id:editId||uid(),client:document.getElementById('evtClient').value,
+    date:document.getElementById('evtDate').value,location:document.getElementById('evtLoc').value,
+    quote:parseFloat(document.getElementById('evtQuote').value)||0,
+    deposit:parseFloat(document.getElementById('evtDeposit').value)||0,
+    status:document.getElementById('evtStatus').value,items:document.getElementById('evtItems').value};
+  if(editId){const idx=DB.events.findIndex(x=>x.id===editId);DB.events[idx]=ev;}
+  else DB.events.push(ev);
+  saveDB(); closeModal('eventModal'); renderEvents();
+}
+function renderEvents(){
+  const cur=getCurrency();
+  const pipeline=DB.events.filter(e=>e.status!=='Paid').reduce((a,e)=>a+(parseFloat(e.quote)||0),0);
+  document.getElementById('eventStats').innerHTML=`
+    <div class="stat-card"><div class="label">Total Events</div><div class="value">${DB.events.length}</div></div>
+    <div class="stat-card" style="border-left-color:#2D6A4F"><div class="label">Pipeline</div><div class="value">${cur}${pipeline.toFixed(2)}</div><div class="sub">Unpaid quotes</div></div>
+    <div class="stat-card" style="border-left-color:#2C5F8A"><div class="label">Confirmed</div><div class="value">${DB.events.filter(e=>e.status==='Confirmed').length}</div></div>
+    <div class="stat-card" style="border-left-color:#C49A6C"><div class="label">Paid</div><div class="value">${DB.events.filter(e=>e.status==='Paid').length}</div></div>`;
+  document.getElementById('eventsBody').innerHTML=DB.events.sort((a,b)=>new Date(a.date)-new Date(b.date)).map(ev=>{
+    const bal=(parseFloat(ev.quote)||0)-(parseFloat(ev.deposit)||0);
+    return `<tr>
+      <td><strong>${ev.client}</strong></td>
+      <td>${ev.date||'—'}</td><td>${ev.location||'—'}</td>
+      <td style="font-size:11px;max-width:100px;overflow:hidden;text-overflow:ellipsis">${ev.items||'—'}</td>
+      <td>${cur}${(parseFloat(ev.quote)||0).toFixed(2)}</td>
+      <td>${cur}${(parseFloat(ev.deposit)||0).toFixed(2)}</td>
+      <td>${cur}${bal.toFixed(2)}</td>
+      <td>${statusBadge(ev.status)}</td>
+      <td style="white-space:nowrap">
+        <button class="btn btn-secondary btn-sm" onclick="openEventModal('${ev.id}')">Edit</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteEvent('${ev.id}')">✕</button>
+      </td>
+    </tr>`;
+  }).join('');
+}
+function deleteEvent(id){if(confirm('Delete?')){DB.events=DB.events.filter(x=>x.id!==id);saveDB();renderEvents();}}
+
+// ══════════════════════════════════════════════
+//  GOALS
+// ══════════════════════════════════════════════
+function saveGoal(){
+  DB.goals.amount=parseFloat(document.getElementById('goalAmount').value)||0;
+  DB.goals.notes=document.getElementById('goalNotes').value;
+  saveDB(); renderGoalProgress();
+}
+function getTotalIncome(){
+  const now=new Date(),tm=now.getMonth(),ty=now.getFullYear();
+  return DB.income.filter(i=>{const d=new Date(i.date);return d.getMonth()===tm&&d.getFullYear()===ty;})
+    .reduce((a,i)=>a+(parseFloat(i.amount)||0),0);
+}
+function renderGoals(){
+  document.getElementById('goalAmount').value=DB.goals.amount||'';
+  document.getElementById('goalNotes').value=DB.goals.notes||'';
+  const cur=getCurrency();
+  document.getElementById('milestones').innerHTML=[1000,2000,5000,10000].map(m=>`
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
+      <div style="width:70px;font-family:'Fraunces',serif;font-size:12px;color:var(--brown-mid)">${cur}${m>=1000?(m/1000)+'k':m}</div>
+      <div class="progress-bar" style="flex:1;height:8px">
+        <div class="progress-fill" style="width:${Math.min(100,(getTotalIncome()/m)*100).toFixed(0)}%"></div>
+      </div>
+      <div style="font-size:11px;color:var(--brown-mid);width:36px">${Math.min(100,(getTotalIncome()/m)*100).toFixed(0)}%</div>
+    </div>`).join('');
+  renderGoalProgress();
+}
+function renderGoalProgress(){
+  const cur=getCurrency(),goal=parseFloat(DB.goals.amount)||0,earned=getTotalIncome();
+  const pct=goal>0?Math.min(100,(earned/goal)*100):0;
+  const now=new Date(),daysLeft=new Date(now.getFullYear(),now.getMonth()+1,0).getDate()-now.getDate();
+  const rem=goal-earned, dailyN=daysLeft>0&&rem>0?rem/daysLeft:0;
+  document.getElementById('goalProgress').innerHTML=`
+    <div style="font-family:'Fraunces',serif;font-size:48px;color:var(--brown-dark);line-height:1;margin-bottom:4px">${pct.toFixed(1)}<span style="font-size:24px">%</span></div>
+    <div style="font-family:'Cormorant Garamond',serif;font-style:italic;color:var(--brown-mid);font-size:15px;margin-bottom:20px">${cur}${earned.toFixed(2)} of ${cur}${goal.toFixed(2)}</div>
+    <div class="progress-bar" style="height:16px;margin-bottom:20px"><div class="progress-fill" style="width:${pct}%"></div></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+      <div class="stat-card" style="padding:14px"><div class="label">Remaining</div><div class="value" style="font-size:20px">${cur}${Math.max(0,rem).toFixed(2)}</div></div>
+      <div class="stat-card" style="padding:14px"><div class="label">Daily Target</div><div class="value" style="font-size:20px">${cur}${dailyN.toFixed(2)}</div><div class="sub">${daysLeft} days left</div></div>
+    </div>
+    ${pct>=100?'<div class="alert alert-info" style="margin-top:14px">🎉 Goal achieved! Amazing work!</div>':''}`;
+}
+
+// ══════════════════════════════════════════════
+//  CLOUD SYNC
+// ══════════════════════════════════════════════
+function renderSync(){ document.getElementById('syncKey').value=DB.syncKey||''; }
+async function connectSync(){
+  const key=document.getElementById('syncKey').value.trim();
+  if(!key){alert('Please enter a sync key');return;}
+  DB.syncKey=key; saveDB(); setSyncStatus('syncing');
+  try {
+    const res=await fetch(`${SUPABASE_URL}/rest/v1/coffee_data?user_key=eq.${encodeURIComponent(key)}&select=*`,
+      {headers:{'apikey':SUPABASE_KEY,'Authorization':'Bearer '+SUPABASE_KEY}});
+    const rows=await res.json();
+    if(rows&&rows.length>0&&rows[0].data){
+      DB={...DB,...rows[0].data,syncKey:key};
+      localStorage.setItem('cscc_data',JSON.stringify(DB));
+      document.getElementById('syncMessage').innerHTML='<span style="color:#2D6A4F">✅ Connected! Data loaded from cloud.</span>';
+    } else {
+      await syncToSupabase();
+      document.getElementById('syncMessage').innerHTML='<span style="color:#2D6A4F">✅ Connected! Data uploaded to cloud.</span>';
+    }
+    setSyncStatus('synced');
+  } catch(e){
+    document.getElementById('syncMessage').innerHTML='<span style="color:#C0392B">❌ Connection failed. Check your internet.</span>';
+    setSyncStatus('');
+  }
+}
+async function syncToSupabase(){
+  if(!DB.syncKey) return;
+  setSyncStatus('syncing');
+  try {
+    await fetch(`${SUPABASE_URL}/rest/v1/coffee_data`,{
+      method:'POST',
+      headers:{'apikey':SUPABASE_KEY,'Authorization':'Bearer '+SUPABASE_KEY,
+        'Content-Type':'application/json','Prefer':'resolution=merge-duplicates'},
+      body:JSON.stringify({user_key:DB.syncKey,data:DB,updated_at:new Date().toISOString()})
+    });
+    setSyncStatus('synced');
+  } catch(e){setSyncStatus('');}
+}
+function disconnectSync(){
+  DB.syncKey=''; saveDB(); setSyncStatus('');
+  document.getElementById('syncKey').value='';
+  document.getElementById('syncMessage').innerHTML='<span style="color:var(--brown-mid)">Disconnected. Data saved locally only.</span>';
+}
+function setSyncStatus(s){
+  const dot=document.getElementById('syncDot'),label=document.getElementById('syncLabel');
+  dot.className='sync-dot'+(s?' '+s:'');
+  label.textContent=s==='synced'?'Synced':s==='syncing'?'Syncing…':'Local only';
+}
+
+// ══════════════════════════════════════════════
+//  PDF EXPORTS
+// ══════════════════════════════════════════════
+function getShopHeader(){
+  const p=DB.profile;
+  return [p.shopName||'Coffee Shop',p.owner?'Owner: '+p.owner:'',p.address||'',p.email||'',p.instagram||''].filter(Boolean).join(' · ');
+}
+function pdfHeader(doc,title){
+  doc.setFillColor(44,26,14); doc.rect(0,0,210,22,'F');
+  doc.setTextColor(196,154,108); doc.setFontSize(14); doc.setFont('helvetica','bold');
+  doc.text(title,14,14);
+  doc.setFontSize(8); doc.setFont('helvetica','normal');
+  doc.text(getShopHeader(),14,20);
+  return 30;
+}
+function exportMonthlySummary(){
+  const{jsPDF}=window.jspdf; const doc=new jsPDF(); const cur=getCurrency();
+  let y=pdfHeader(doc,'Monthly Summary Report');
+  const now=new Date(),tm=now.getMonth(),ty=now.getFullYear();
+  const mI=DB.income.filter(i=>{const d=new Date(i.date);return d.getMonth()===tm&&d.getFullYear()===ty;});
+  const mE=DB.expenses.filter(e=>{const d=new Date(e.date);return d.getMonth()===tm&&d.getFullYear()===ty;});
+  const ti=mI.reduce((a,i)=>a+(parseFloat(i.amount)||0),0);
+  const te=mE.reduce((a,e)=>a+(parseFloat(e.amount)||0),0);
+  const mO=DB.orders.filter(o=>{const d=new Date(o.date);return d.getMonth()===tm&&d.getFullYear()===ty;});
+  doc.setTextColor(44,26,14); doc.setFontSize(11); doc.setFont('helvetica','bold');
+  doc.text(now.toLocaleString('default',{month:'long',year:'numeric'}),14,y); y+=8;
+  doc.setFont('helvetica','normal'); doc.setFontSize(10); doc.setTextColor(60,40,20);
+  [['Total Income',cur+ti.toFixed(2)],['Total Expenses',cur+te.toFixed(2)],['Net Profit',cur+(ti-te).toFixed(2)],['Total Orders',mO.length+'']].forEach(([l,v])=>{doc.text(l+': '+v,14,y);y+=7;});
+  y+=4; doc.setFont('helvetica','bold'); doc.text('Orders:',14,y); y+=6; doc.setFont('helvetica','normal');
+  mO.slice(0,25).forEach(o=>{doc.text(`${o.date} · ${o.item} · ${cur}${parseFloat(o.total||0).toFixed(2)} · ${o.status}`,14,y);y+=6;if(y>280){doc.addPage();y=20;}});
+  doc.save('monthly-summary.pdf');
+}
+function exportRecipeReport(){
+  const{jsPDF}=window.jspdf; const doc=new jsPDF(); const cur=getCurrency();
+  let y=pdfHeader(doc,'Recipe Cost Report');
+  doc.setTextColor(44,26,14);
+  DB.recipes.forEach(r=>{
+    if(y>260){doc.addPage();y=20;}
+    doc.setFontSize(11); doc.setFont('helvetica','bold');
+    doc.text(`${r.name} (${r.category})`,14,y); y+=6;
+    doc.setFontSize(9); doc.setFont('helvetica','normal'); doc.setTextColor(80,50,30);
+    doc.text(`Cost/unit: ${cur}${r.perUnit.toFixed(2)} · Suggested: ${cur}${r.suggested.toFixed(2)} · Yield: ${r.yld}`,14,y); y+=5;
+    if(r.ingredients) r.ingredients.forEach(ing=>{
+      doc.text(`  ${ing.name}: ${ing.qty} ${ing.unit} @ ${cur}${ing.cost}`,14,y); y+=4;
+    });
+    y+=4; doc.setTextColor(44,26,14);
+  });
+  doc.save('recipe-report.pdf');
+}
+function exportInventoryReport(){
+  const{jsPDF}=window.jspdf; const doc=new jsPDF(); const cur=getCurrency();
+  let y=pdfHeader(doc,'Inventory Report');
+  const need=DB.inventory.filter(i=>parseFloat(i.stock)<=parseFloat(i.min));
+  if(need.length){doc.setFont('helvetica','bold');doc.setFontSize(11);doc.setTextColor(44,26,14);doc.text('Shopping List:',14,y);y+=6;doc.setFont('helvetica','normal');doc.setFontSize(9);need.forEach(i=>{doc.text(`• ${i.name}: ${i.stock} ${i.unit} (min ${i.min}) ${i.reorderCost?'Est. '+cur+i.reorderCost:''}`,14,y);y+=5;});y+=4;}
+  doc.setFont('helvetica','bold');doc.setFontSize(11);doc.setTextColor(44,26,14);doc.text('Full Inventory:',14,y);y+=6;doc.setFont('helvetica','normal');doc.setFontSize(9);
+  DB.inventory.forEach(i=>{if(y>280){doc.addPage();y=20;}const s=parseFloat(i.stock)||0,m=parseFloat(i.min)||0;doc.text(`${i.name} · ${i.category} · ${s} ${i.unit} · [${s<=0?'OUT':s<=m?'REORDER':'OK'}]`,14,y);y+=5;});
+  doc.save('inventory-report.pdf');
+}
+function exportCustomerList(){
+  const{jsPDF}=window.jspdf; const doc=new jsPDF(); const cur=getCurrency();
+  let y=pdfHeader(doc,'Customer List');
+  DB.customers.sort((a,b)=>(b.spent||0)-(a.spent||0)).forEach(c=>{
+    if(y>270){doc.addPage();y=20;}
+    doc.setFont('helvetica','bold');doc.setFontSize(10);doc.setTextColor(44,26,14);
+    doc.text(c.name,14,y);y+=5;
+    doc.setFont('helvetica','normal');doc.setFontSize(8);doc.setTextColor(80,50,30);
+    if(c.email||c.phone){doc.text(`${c.email||''} ${c.phone?'· '+c.phone:''}`,14,y);y+=4;}
+    doc.text(`Visits: ${c.visits||0} · Spent: ${cur}${(c.spent||0).toFixed(2)} · Fav: ${c.favorite||'—'}`,14,y);y+=5;
+    doc.setTextColor(44,26,14);
+  });
+  doc.save('customer-list.pdf');
+}
+
+// ══════════════════════════════════════════════
+//  INIT
+// ══════════════════════════════════════════════
+loadDB();
+updateSidebarShop();
+if(DB.syncKey) setSyncStatus('synced');
+renderDashboard();
+</script>
+</body>
+</html>
